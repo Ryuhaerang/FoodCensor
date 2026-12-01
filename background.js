@@ -133,8 +133,15 @@ var contentExploringCount = new Object();
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.request === "WORDS") {
-    console.log("onMessage: words_dict is ", JSON.stringify(words_dict));
-    sendResponse(JSON.stringify(words_dict));
+    // words_dict lives in memory only. Chrome stops an idle MV3 service
+    // worker after ~30 s, and onInstalled does not run again when it wakes
+    // up, so reload the word lists here if they are gone.
+    const ready =
+      Object.keys(words_dict).length > 0 ? Promise.resolve() : storeWords();
+    ready.then(() => {
+      console.log("onMessage: words_dict is ", JSON.stringify(words_dict));
+      sendResponse(JSON.stringify(words_dict));
+    });
     return true;
   }
   if (request.action === "is_new_loading") {
